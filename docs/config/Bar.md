@@ -41,7 +41,7 @@ where possible settings are:
 | `notch_offset`   | `<positive_integer>`                     | `0`          | Additional `y_offset` exclusively applied to notched screens                                                                      |
 | `display`        | `main`, `all`, `<positive_integer list>` | `all`        | Display to show the bar on                                                                                                        |
 | `hidden`         | `<boolean>`, `current`                   | `off`        | If all / the current bar is hidden                                                                                                |
-| `topmost`        | `<boolean>`, `window`                    | `off`        | If the bar should be drawn on top of `everything`, or on top of all `window`s                                                     |
+| `topmost`        | `<boolean>`, `window`, `menu`            | `off`        | If the bar should be drawn on top of `everything`, on top of all `window`s, or at the `menu` bar's level (over the native menu bar, but below status-level windows such as notch apps) |
 | `sticky`         | `<boolean>`                              | `on`         | Makes the bar sticky during space changes |
 | `font_smoothing` | `<boolean>`                              | `off`        | If fonts should be smoothened                                                                                                     |
 | `shadow`         | `<boolean>`                              | `off`        | If the bar should draw a shadow                                                                                                   |
