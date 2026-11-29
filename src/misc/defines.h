@@ -175,6 +175,7 @@
 #define ARGUMENT_DYNAMIC                       "dynamic"
 
 #define ARGUMENT_WINDOW                        "window"
+#define ARGUMENT_MENU                          "menu"
 
 #define POSITION_TOP          't'
 #define POSITION_BOTTOM       'b'

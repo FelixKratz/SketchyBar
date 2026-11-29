@@ -10,6 +10,7 @@ typedef CLOCK_CALLBACK(clock_callback);
 #define DISPLAY_ALL_PATTERN  UINT32_MAX
 
 #define TOPMOST_LEVEL_WINDOW 'w'
+#define TOPMOST_LEVEL_MENU   'm'
 #define TOPMOST_LEVEL_ALL    'a'
 
 struct bar_manager {
