@@ -5,7 +5,10 @@
 @interface workspace_context : NSObject {
 }
 - (id)init;
-- (void)addCustomObserver:(NSString *)name;
+@end
+
+@interface custom_notification_observer : NSObject
+- (void)allDistributedNotifications:(NSNotification *)note;
 @end
 
 float workspace_get_scale() {
@@ -36,9 +39,18 @@ void workspace_event_handler_end(void *context) {
     [ws_context dealloc];
 }
 
-void workspace_create_custom_observer (void **context, char* notification) {
-    workspace_context *ws_context = *context;
-    [ws_context addCustomObserver:@(notification)];
+void workspace_observe_custom_notification(void **observer, char* notification) {
+    if (!*observer) *observer = [[custom_notification_observer alloc] init];
+    [[NSDistributedNotificationCenter defaultCenter] addObserver:(id)*observer
+            selector:@selector(allDistributedNotifications:)
+            name:@(notification)
+            object:nil];
+}
+
+void workspace_destroy_custom_observer(void *observer) {
+    if (!observer) return;
+    [[NSDistributedNotificationCenter defaultCenter] removeObserver:(id)observer];
+    [(id)observer release];
 }
 
 int workspace_display_notch_height(uint32_t did)
@@ -151,37 +163,11 @@ CGImageRef workspace_icon_for_app(char* app) {
     return self;
 }
 
-- (void)addCustomObserver:(NSString *)name {
-  [[NSDistributedNotificationCenter defaultCenter] addObserver:self
-                                                  selector:@selector(allDistributedNotifications:)
-                                                  name:name
-                                                  object:nil];
-}
-
 - (void)dealloc {
     [[[NSWorkspace sharedWorkspace] notificationCenter] removeObserver:self];
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     [[NSDistributedNotificationCenter defaultCenter] removeObserver:self];
     [super dealloc];
-}
-
-- (void) allDistributedNotifications:(NSNotification *)note {
-  @autoreleasepool {
-    struct notification* notification = notification_create();
-    notification->name = string_copy((char*)[[note name] UTF8String]);
-    if (note.userInfo && [NSJSONSerialization isValidJSONObject:note.userInfo]) {
-      NSData* data = [NSJSONSerialization dataWithJSONObject:note.userInfo options:NSJSONWritingPrettyPrinted error:NULL];
-      if (data && [data length] > 0) {
-        char* info = malloc([data length] + 1);
-        memcpy(info, [data bytes], [data length]);
-        info[[data length]] = '\0';
-        notification->info = info;
-      }
-    }
-
-    struct event event = { notification, DISTRIBUTED_NOTIFICATION };
-    event_post(&event);
-  }
 }
 
 - (void)willSleep:(NSNotification *)notification {
@@ -224,4 +210,25 @@ CGImageRef workspace_icon_for_app(char* app) {
     event_post(&event);
 }
 
+@end
+
+@implementation custom_notification_observer
+- (void) allDistributedNotifications:(NSNotification *)note {
+  @autoreleasepool {
+    struct notification* notification = notification_create();
+    notification->name = string_copy((char*)[[note name] UTF8String]);
+    if (note.userInfo && [NSJSONSerialization isValidJSONObject:note.userInfo]) {
+      NSData* data = [NSJSONSerialization dataWithJSONObject:note.userInfo options:NSJSONWritingPrettyPrinted error:NULL];
+      if (data && [data length] > 0) {
+        char* info = malloc([data length] + 1);
+        memcpy(info, [data bytes], [data length]);
+        info[[data length]] = '\0';
+        notification->info = info;
+      }
+    }
+
+    struct event event = { notification, DISTRIBUTED_NOTIFICATION };
+    event_post(&event);
+  }
+}
 @end
