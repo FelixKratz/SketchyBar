@@ -28,9 +28,11 @@ void background_init(struct background* background) {
 }
 
 bool background_set_height(struct background* background, uint32_t height) {
-  if (background->bounds.size.height == height) return false;
+  bool overrides_height = height != 0;
+  if (background->bounds.size.height == height
+      && background->overrides_height == overrides_height) return false;
   background->bounds.size.height = height;
-  background->overrides_height = height != 0;
+  background->overrides_height = overrides_height;
   return true;
 }
 
