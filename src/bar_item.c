@@ -569,6 +569,14 @@ struct window* bar_item_get_window(struct bar_item* bar_item, uint32_t adid) {
   return bar_item->windows[adid - 1];
 }
 
+// Looks up the item's window on a bar without creating it: NULL when the bar
+// has never drawn the item. Use this wherever the item is not drawn, so a bar
+// only owns windows for the items it shows.
+struct window* bar_item_get_existing_window(struct bar_item* bar_item, uint32_t adid) {
+  if (!bar_item || adid < 1 || adid > bar_item->num_windows) return NULL;
+  return bar_item->windows[adid - 1];
+}
+
 void bar_item_remove_window(struct bar_item* bar_item, uint32_t adid) {
   if (bar_item->num_windows >= adid && bar_item->windows[adid - 1]) {
     window_destroy(bar_item->windows[adid - 1]);
