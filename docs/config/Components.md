@@ -24,6 +24,14 @@ Additional graph properties:
 | `graph.color`      | `<argb_hex>` | `0xffcccccc` | Color of the graph line     |
 | `graph.fill_color` | `<argb_hex>` | `0xffcccccc` | Fill color of the graph     |
 | `graph.line_width` | `<float>`    | `0.5`        | Width of the line in points |
+| `graph.rtl`        | `<boolean>`, `auto` | `auto` | Direction of the graph history |
+
+Set `graph.rtl=on` to add new samples on the right or `graph.rtl=off` to
+add them on the left. `graph.rtl=auto` follows the item's position. Popup
+graphs keep their last automatic direction, initially `off`.
+
+Graph queries report the current direction in `rtl` and the configured
+value in `rtl_override` (`auto`, `on` or `off`).
 
 Push data points into the graph via:
 ```bash

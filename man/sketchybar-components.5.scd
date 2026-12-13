@@ -60,12 +60,23 @@ a redefinition below.
 :  <float>
 :  0.5
 :  Width of the line in points
+|  graph.rtl
+:  <boolean>, auto
+:  auto
+:  Direction of the graph history
 
 
 *--push* _NAME_ _DATA_POINT_ ... _DATA_POINT_
 	Push data points to the graph. _DATA_POINT_ is a float between 0 and 1.
 
 ## Notes
+
+Set *graph.rtl=on* to add new samples on the right or *graph.rtl=off* to
+add them on the left. *graph.rtl=auto* follows the item's position. Popup
+graphs keep their last automatic direction, initially *off*.
+
+Graph queries report the current direction in *rtl* and the configured
+value in *rtl_override* (*auto*, *on* or *off*).
 
 Graphs usually take the entire height of the bar as a drawing canvas. However,
 if a background is set for the graph item, the graph will draw inside of the
