@@ -50,8 +50,11 @@ specify the mouse button that was used to click the item. Whereas, *$MODIFIER*
 can be *shift*, *ctrl*, *alt* or *cmd*, and does specify the modifier key held
 down while clicking the item.
 
-If an item receives a *scroll* event from the mouse, the script sends the
-additional *$SCROLL_DELTA* variable.
+For *mouse.scrolled* and *mouse.scrolled.global*, *$SCROLL_DELTA* contains
+the scroll delta. In *$INFO*, *continuous* is *true* for pixel-based scrolling
+and *false* for line-based scrolling. This identifies the scroll mode, not
+the device. Both trackpads and smooth-scrolling mice can send continuous
+events.
 
 All scripts are *forced* to terminate after 60 seconds and do not run while
 the system is sleeping.
