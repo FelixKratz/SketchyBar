@@ -687,6 +687,15 @@ bool bar_manager_mouse_over_any_bar(struct bar_manager* bar_manager) {
   return false;
 }
 
+// The pointer left every bar and popup: reset all of their hover flags.
+void bar_manager_clear_mouse_over(struct bar_manager* bar_manager) {
+  for (int i = 0; i < bar_manager->bar_count; i++)
+    bar_manager->bars[i]->mouse_over = false;
+
+  for (int i = 0; i < bar_manager->bar_item_count; i++)
+    bar_manager->bar_items[i]->popup.mouse_over = false;
+}
+
 struct popup* bar_manager_get_popup_by_wid(struct bar_manager* bar_manager, uint32_t wid) {
   for (int i = 0; i < bar_manager->bar_item_count; i++) {
     struct bar_item* bar_item = bar_manager->bar_items[i];
