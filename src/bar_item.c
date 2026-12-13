@@ -1,3 +1,5 @@
+#include <ctype.h>
+#include <limits.h>
 #include "bar_item.h"
 #include "bar_manager.h"
 #include "event.h"
@@ -77,18 +79,51 @@ void bar_item_append_associated_space(struct bar_item* bar_item, uint32_t bit) {
   }
 }
 
-void bar_item_append_associated_display(struct bar_item* bar_item, uint32_t bit) {
-  if (bar_item->associated_display & bit) return;
-  bar_item->associated_display |= bit;
-  if (bar_item->type == BAR_COMPONENT_SPACE) {
+static bool bar_item_set_display(struct bar_item* bar_item, struct token token, FILE* rsp) {
+  uint32_t count = 0;
+  char** list = token_split(token, ',', &count);
+  uint32_t displays = 0;
+  bool active = false;
+  bool all = false;
+  for (uint32_t i = 0; i < count; i++) {
+    if (strcmp(list[i], "active") == 0) {
+      active = true;
+    } else if (strcmp(list[i], ARGUMENT_DISPLAY_ALL) == 0) {
+      all = true;
+    } else {
+      char* value = list[i];
+      while (isspace((unsigned char)*value)) value++;
+      char* end;
+      unsigned long did = strtoul(value, &end, 0);
+      if (*value == '-' || end == value || *end
+          || did >= sizeof(displays) * CHAR_BIT) {
+        respond(rsp, "[!] Item (%s): Invalid display selector '%s'\n",
+                bar_item->name, list[i]);
+        free(list);
+        return false;
+      }
+      // Space components pin to the last display in the list.
+      if (bar_item->type == BAR_COMPONENT_SPACE) displays = 0;
+      displays |= UINT32_C(1) << did;
+    }
+  }
+  free(list);
+
+  if (bar_item->type == BAR_COMPONENT_SPACE && displays) {
     bar_item->overrides_association = true;
-    bar_item->associated_display = bit;
     char did_str[32];
-    snprintf(did_str, 32, "%u", get_set_bit_position(bit));
+    snprintf(did_str, sizeof(did_str), "%u", get_set_bit_position(displays));
     env_vars_set(&bar_item->signal_args.env_vars,
                  string_copy("DID"),
                  string_copy(did_str)            );
   }
+
+  if (all) displays = 0;
+  bool changed = bar_item->associated_display != displays
+                 || bar_item->associated_to_active_display != active;
+  bar_item->associated_display = displays;
+  bar_item->associated_to_active_display = active;
+  return changed;
 }
 
 bool bar_item_is_shown(struct bar_item* bar_item) {
@@ -1160,31 +1195,7 @@ void bar_item_parse_set_message(struct bar_item* bar_item, char* message, FILE* 
   } else if (token_equals(property, PROPERTY_ASSOCIATED_DISPLAY)
              || token_equals(property, PROPERTY_DISPLAY)        ) {
     struct token token = get_token(&message);
-    uint32_t prev = bar_item->associated_display;
-    bar_item->associated_display = 0;
-    bar_item->associated_to_active_display = false;
-    uint32_t count;
-    char** list = token_split(token, ',', &count);
-    bool all_displays = false;
-    if (list && count > 0) {
-      for (int i = 0; i < count; i++) {
-        if (strcmp(list[i], "active") == 0) {
-          bar_item->associated_to_active_display = true;
-        }
-        else if (strcmp(list[i], ARGUMENT_DISPLAY_ALL) == 0) {
-          all_displays = true;
-        }
-        else {
-          bar_item_append_associated_display(bar_item,
-                                             1 << strtoul(list[i],
-                                                          NULL,
-                                                          0       ));
-        }
-      }
-      free(list);
-    }
-    if (all_displays) bar_item->associated_display = 0;
-    needs_refresh = (prev != bar_item->associated_display);
+    needs_refresh = bar_item_set_display(bar_item, token, rsp);
   } else if (token_equals(property, PROPERTY_YOFFSET)) {
     struct token token = get_token(&message);
     ANIMATE(bar_item_set_yoffset,

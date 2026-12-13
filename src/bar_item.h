@@ -114,7 +114,6 @@ void bar_item_mouse_exited(struct bar_item* bar_item);
 void bar_item_cancel_drag(struct bar_item* bar_item);
 
 void bar_item_append_associated_space(struct bar_item* bar_item, uint32_t bit);
-void bar_item_append_associated_display(struct bar_item* bar_item, uint32_t bit);
 void bar_item_append_associated_bar(struct bar_item* bar_item, uint32_t adid);
 void bar_item_remove_associated_bar(struct bar_item* bar_item, uint32_t adid);
 void bar_item_reset_associated_bar(struct bar_item* bar_item);
