@@ -36,7 +36,7 @@ A list of properties available to the *set* command is listed below (components 
 | `drawing`                          | `<boolean>`                         | `on`      | If the item should be drawn into the bar              |
 | `position`                         | `left`, `right`, `center`           |           | Position of the item in the bar                       |
 | `space`                            | `<positive_integer list>`           | `0`       | Spaces to show this item on                           |
-| `display`                          | `<positive_integer list>`, `active` | `0`       | Displays to show this item on                         |
+| `display`                          | `<integer list>`, `active`, `all`   | `all`     | Displays to show this item on                         |
 | `ignore_association`               | `<boolean>`                         | `off`     | Ignores all space / display associations while on     |
 | `y_offset`                         | `<integer>`                         | `0`       | Vertical offset applied to the item                   |
 | `padding_left`                     | `<integer>`                         | `0`       | The padding applied left of the item                  |
@@ -45,6 +45,15 @@ A list of properties available to the *set* command is listed below (components 
 | `scroll_texts`                     | `<boolean>`       | `off`           | Controls the automatic scroll of all items texts, which are truncated by the `max_chars` property  |
 | `blur_radius`                      | `<positive_integer>`                | `0`       | The blur radius applied to the background of the item |
 | `background.<background_property>` |                                     |           | Items support all `background` properties             |
+
+Use `display=1,2` to show an item on displays 1 and 2. Display IDs range
+from 1 to 31. `display=0` hides the item. `display=all` or an empty
+`display=` clears the display restriction.
+
+In a list, `all` overrides numeric IDs. `active` restricts the item to the
+active display, so `1,active` only shows it when display 1 is active.
+Invalid selectors such as `main` report an error and leave the previous
+setting unchanged.
 
 ### Icon properties
 
