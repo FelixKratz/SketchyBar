@@ -1,6 +1,8 @@
 #include "graph.h"
 
 void graph_init(struct graph* graph) {
+  graph->rtl = false;
+  graph->rtl_override = GRAPH_RTL_AUTO;
   graph->width = 0;
   graph->cursor = 0;
 
@@ -44,8 +46,14 @@ void graph_calculate_bounds(struct graph* graph, uint32_t x, uint32_t y, uint32_
                            + graph->line_width;
 }
 
+static bool graph_is_rtl(struct graph* graph) {
+  if (graph->rtl_override == GRAPH_RTL_AUTO) return graph->rtl;
+  return graph->rtl_override == GRAPH_RTL_ON;
+}
+
 void graph_draw(struct graph* graph, CGContextRef context) {
-  uint32_t x =  graph->bounds.origin.x + (graph->rtl ? graph->width : 0);
+  bool rtl = graph_is_rtl(graph);
+  uint32_t x = graph->bounds.origin.x + (rtl ? graph->width : 0);
   uint32_t y = graph->bounds.origin.y;
   uint32_t height = graph->bounds.size.height;
 
@@ -78,13 +86,13 @@ void graph_draw(struct graph* graph, CGContextRef context) {
     float sample_y = y + graph_get_y(graph, graph->width - 1 - i) * height;
     if (i == 0) CGPathMoveToPoint(p, NULL, x, sample_y);
     else CGPathAddLineToPoint(p, NULL, x, sample_y);
-    if (graph->rtl) x -= sample_width;
+    if (rtl) x -= sample_width;
     else x += sample_width;
   }
   CGContextAddPath(context, p);
   CGContextStrokePath(context);
   if (fill) {
-    if (graph->rtl) {
+    if (rtl) {
       CGPathAddLineToPoint(p, NULL, x + sample_width, y);
     }
     else {
@@ -100,13 +108,19 @@ void graph_draw(struct graph* graph, CGContextRef context) {
 }
 
 void graph_serialize(struct graph* graph, char* indent, FILE* rsp) {
+    char* rtl = format_bool(graph_is_rtl(graph));
     fprintf(rsp, "%s\"color\": \"0x%x\",\n"
                  "%s\"fill_color\": \"0x%x\",\n"
                  "%s\"line_width\": \"%f\",\n"
+                 "%s\"rtl\": \"%s\",\n"
+                 "%s\"rtl_override\": \"%s\",\n"
                  "%s\"data\": [\n",
                  indent, graph->line_color.hex,
                  indent, graph->fill_color.hex,
-                 indent, graph->line_width, indent);
+                 indent, graph->line_width,
+                 indent, rtl,
+                 indent, graph->rtl_override == GRAPH_RTL_AUTO ? "auto" : rtl,
+                 indent);
     int counter = 0;
     for (int i = 0; i < graph->width; i++) {
       if (counter++ > 0) fprintf(rsp, ",\n");
@@ -122,7 +136,16 @@ void graph_destroy(struct graph* graph) {
 }
 
 bool graph_parse_sub_domain(struct graph* graph, FILE* rsp, struct token property, char* message) {
-  if (token_equals(property, PROPERTY_COLOR)) {
+  if (token_equals(property, PROPERTY_RTL)) {
+    struct token token = get_token(&message);
+    if (token_equals(token, "auto")) {
+      graph->rtl_override = GRAPH_RTL_AUTO;
+    } else {
+      graph->rtl_override = evaluate_boolean_state(token, graph_is_rtl(graph))
+                            ? GRAPH_RTL_ON : GRAPH_RTL_OFF;
+    }
+    return true;
+  } else if (token_equals(property, PROPERTY_COLOR)) {
     return color_set_hex(&graph->line_color,
                          token_to_uint32t(get_token(&message)));
   } else if (token_equals(property, PROPERTY_FILL_COLOR)) {
