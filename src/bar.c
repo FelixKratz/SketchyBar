@@ -95,7 +95,10 @@ void bar_order_item_windows(struct bar* bar) {
     struct bar_item* bar_item = g_bar_manager.bar_items[i];
     if (bar_item->position == POSITION_POPUP) continue;
 
-    struct window* window = bar_item_get_window(bar_item, bar->adid);
+    // Only order windows that exist: a window created later sets
+    // needs_ordering, and the refresh orders it right after drawing.
+    struct window* window = bar_item_get_existing_window(bar_item, bar->adid);
+    if (!window) continue;
     window_set_level(window, g_bar_manager.window_level);
 
     if (!first_window) first_window = window;
@@ -125,12 +128,16 @@ static void bar_check_for_clip_updates(struct bar* bar) {
   if (!g_bar_manager.bar_needs_update) {
     for (int i = 0; i < g_bar_manager.bar_item_count; i++) {
       struct bar_item* bar_item = g_bar_manager.bar_items[i];
-      struct window* window = bar_item_get_window(bar_item, bar->adid);
 
       bool clips_bar = bar_item_clips_bar(bar_item);
       if (!clips_bar || (!bar_draws_item(bar, bar_item))) {
+        // Not drawn here: never create a window just to check it.
+        struct window* window = bar_item_get_existing_window(bar_item,
+                                                             bar->adid);
 
-        if (clips_bar && !CGPointEqualToPoint(window->origin, g_nirvana)) {
+        if (clips_bar
+            && window
+            && !CGPointEqualToPoint(window->origin, g_nirvana)) {
           g_bar_manager.bar_needs_update = true;
           break;
         }
@@ -138,6 +145,7 @@ static void bar_check_for_clip_updates(struct bar* bar) {
         continue;
       }
 
+      struct window* window = bar_item_get_window(bar_item, bar->adid);
       g_bar_manager.bar_needs_update
                        |= window->needs_move
                           || window->needs_resize
@@ -166,10 +174,13 @@ void bar_draw(struct bar* bar, bool forced) {
 
   for (int i = 0; i < g_bar_manager.bar_item_count; i++) {
     struct bar_item* bar_item = g_bar_manager.bar_items[i];
-    struct window* window = bar_item_get_window(bar_item, bar->adid);
 
     if (!bar_draws_item(bar, bar_item)){
-      if (!CGPointEqualToPoint(window->origin, g_nirvana)) {
+      // A bar creates an item's window only once it draws the item. A window
+      // from an earlier draw is kept and parked in nirvana.
+      struct window* window = bar_item_get_existing_window(bar_item,
+                                                           bar->adid);
+      if (window && !CGPointEqualToPoint(window->origin, g_nirvana)) {
         window_move(window, g_nirvana);
       }
 
@@ -177,6 +188,7 @@ void bar_draw(struct bar* bar, bool forced) {
       continue;
     }
 
+    struct window* window = bar_item_get_window(bar_item, bar->adid);
     bar_item_append_associated_bar(bar_item, bar->adid);
 
     if (bar_item->popup.drawing && bar->adid == g_bar_manager.active_adid)
