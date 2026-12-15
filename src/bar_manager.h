@@ -95,6 +95,7 @@ int bar_manager_get_item_index_for_name(struct bar_manager* bar_manager, char* n
 uint32_t bar_manager_length_for_bar_side(struct bar_manager* bar_manager, struct bar* bar, char side);
 bool bar_manager_mouse_over_any_popup(struct bar_manager* bar_manager);
 bool bar_manager_mouse_over_any_bar(struct bar_manager* bar_manager);
+void bar_manager_clear_mouse_over(struct bar_manager* bar_manager);
 
 void bar_manager_freeze(struct bar_manager* bar_manager);
 void bar_manager_unfreeze(struct bar_manager* bar_manager);

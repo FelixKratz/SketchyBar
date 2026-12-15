@@ -157,6 +157,25 @@ static void event_mouse_entered(void* context) {
                                                           wid,
                                                           NULL          );
 
+  // Item windows sit above the bar and popup windows, so the pointer can
+  // reach an item without the bar or popup window seeing a crossing. Resolve
+  // the global state here too, against the bar or popup under the pointer.
+  if (bar_item
+      && !bar_manager_mouse_over_any_bar(&g_bar_manager)
+      && !bar_manager_mouse_over_any_popup(&g_bar_manager)) {
+    CGPoint point = CGEventGetLocation(context);
+    struct bar* bar_target = bar_manager_get_bar_by_point(&g_bar_manager,
+                                                          point          );
+    struct popup* popup_target = bar_target
+                                 ? NULL
+                                 : bar_manager_get_popup_by_point(&g_bar_manager,
+                                                                  point          );
+    if (bar_target) bar_target->mouse_over = true;
+    if (popup_target) popup_target->mouse_over = true;
+    if (bar_target || popup_target)
+      bar_manager_handle_mouse_entered_global(&g_bar_manager);
+  }
+
   bar_manager_handle_mouse_entered(&g_bar_manager, bar_item);
 }
 
@@ -228,6 +247,18 @@ static void event_mouse_exited(void* context) {
     return;
   }
   if (bar_item) bar_manager_handle_mouse_exited(&g_bar_manager, bar_item);
+
+  // Leaving through an item window (a bar item or a popup row): the bar and
+  // popup windows saw no crossing, so fire the global exit here once the
+  // pointer is outside every bar and popup.
+  if (bar_item
+      && (bar_manager_mouse_over_any_bar(&g_bar_manager)
+          || bar_manager_mouse_over_any_popup(&g_bar_manager))
+      && !bar_manager_get_bar_by_point(&g_bar_manager, point)
+      && !bar_manager_get_popup_by_point(&g_bar_manager, point)) {
+    bar_manager_clear_mouse_over(&g_bar_manager);
+    bar_manager_handle_mouse_exited_global(&g_bar_manager);
+  }
 }
 
 #define SCROLL_TIMEOUT 150000000

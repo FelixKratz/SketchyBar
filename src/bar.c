@@ -191,10 +191,10 @@ void bar_draw(struct bar* bar, bool forced) {
     bool resized = window_apply_frame(window, forced);
     if (!resized && !bar_item->needs_update) continue;
 
-    if (bar_item->update_mask & UPDATE_MOUSE_ENTERED
-        || bar_item->update_mask & UPDATE_MOUSE_EXITED) {
-      window_assign_mouse_tracking_area(window, window->frame);
-    }
+    // Every drawn item window tracks the mouse, not only items subscribed to
+    // mouse.entered/exited: item windows sit above the bar and popup windows,
+    // so the global events need their crossings too (event.c).
+    window_assign_mouse_tracking_area(window, window->frame);
 
     CGContextClearRect(window->surface->context, window->frame);
     bar_item_draw(bar_item, window->surface->context);
