@@ -81,9 +81,9 @@ The possible settings to configure the bar include
 :  off
 :  If all / the current bar is hidden
 |  topmost
-:  <boolean>, window
+:  <boolean>, window, menu
 :  off
-:  If the bar should be drawn on top of everything, or on top of all windows
+:  If the bar should be drawn on top of everything, on top of all windows, or at the menu bar's level (over the native menu bar, but below status-level windows such as notch apps)
 |  sticky
 :  <boolean>
 :  on
