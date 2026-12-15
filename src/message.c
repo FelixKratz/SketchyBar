@@ -399,6 +399,10 @@ static bool handle_domain_bar(FILE *rsp, struct token domain, char *message) {
       needs_refresh = bar_manager_set_topmost(&g_bar_manager,
                                               TOPMOST_LEVEL_WINDOW,
                                               true                 );
+    } else if (token_equals(token, ARGUMENT_MENU)) {
+      needs_refresh = bar_manager_set_topmost(&g_bar_manager,
+                                              TOPMOST_LEVEL_MENU,
+                                              true                 );
     } else {
       needs_refresh = bar_manager_set_topmost(&g_bar_manager,
                                               TOPMOST_LEVEL_ALL,

@@ -294,6 +294,8 @@ bool bar_manager_set_topmost(struct bar_manager *bar_manager, char level, bool t
   if (topmost) {
     if (level == TOPMOST_LEVEL_WINDOW) {
       bar_manager->window_level = kCGFloatingWindowLevel;
+    } else if (level == TOPMOST_LEVEL_MENU) {
+      bar_manager->window_level = kCGMainMenuWindowLevel;
     } else if (level == TOPMOST_LEVEL_ALL) {
       bar_manager->window_level = kCGStatusWindowLevel;
     }
