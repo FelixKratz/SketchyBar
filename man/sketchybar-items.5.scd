@@ -106,8 +106,8 @@ This section is relevant for the *--set* and *--default* commands.
 :  0
 :  Spaces to show this item on
 |  display
-:  <positive_integer list>, active
-:  0
+:  <integer list>, active, all
+:  all
 :  Displays to show this item on
 |  ignore_association
 :  <boolean>
@@ -141,6 +141,15 @@ This section is relevant for the *--set* and *--default* commands.
 :  -
 :  -
 :  Items support all background properties
+
+Use *display=1,2* to show an item on displays 1 and 2. Display IDs range
+from 1 to 31. *display=0* hides the item. *display=all* or an empty
+*display=* clears the display restriction.
+
+In a list, *all* overrides numeric IDs. *active* restricts the item to the
+active display, so *1,active* only shows it when display 1 is active.
+Invalid selectors such as *main* report an error and leave the previous
+setting unchanged.
 
 ## Icon properties
 
