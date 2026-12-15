@@ -31,8 +31,8 @@ where the events are:
 | `mouse.entered.global` | When the mouse enters over *any* part of the bar                                                    |                                        |
 | `mouse.exited.global`  | When the mouse leaves *all* parts of the bar                                                        |                                        |
 | `mouse.clicked`        | When an item is clicked                                                                             | mouse button and modifier info         |
-| `mouse.scrolled`       | When the mouse is scrolled over an item                                                             | scroll wheel delta                     |
-| `mouse.scrolled.global`| When the mouse is scrolled over an empty region of the bar                                          | scroll wheel delta                     |
+| `mouse.scrolled`       | When the mouse is scrolled over an item                                                             | JSON scroll and mode info              |
+| `mouse.scrolled.global`| When the mouse is scrolled over an empty region of the bar                                          | JSON scroll and mode info              |
 
 Some events send additional information in the `$INFO` variable
 When an item is subscribed to these events the *script* is run and it gets passed the `$SENDER` variable, which holds exactly the above names to distinguish between the different events.
@@ -59,7 +59,11 @@ $MODIFIER
 where the `$BUTTON` can be *left*, *right*, *middle* or *other* and specifies the mouse button that was used to click the item, while the `$MODIFIER` is either *shift*, *ctrl*, *alt* or *cmd* and
 specifies the modifier key held down while clicking the item.
 
-If an item receive a *scroll* event from the mouse the script gets send the additional `$SCROLL_DELTA` variable.
+For `mouse.scrolled` and `mouse.scrolled.global`, `$SCROLL_DELTA` contains
+the scroll delta. In `$INFO`, `continuous` is `true` for pixel-based scrolling
+and `false` for line-based scrolling. This identifies the scroll mode, not
+the device. Both trackpads and smooth-scrolling mice can send continuous
+events.
 
 All scripts are forced to terminate after 60 seconds and do not run while the system is sleeping. 
 
