@@ -185,9 +185,10 @@ static void draw_rect(CGContextRef context, CGRect region, struct color* fill_co
 
   CGMutablePathRef path = CGPathCreateMutable();
   CGRect inset_region = CGRectInset(region, (float)(line_width) / 2.f, (float)(line_width) / 2.f);
-  if (corner_radius > inset_region.size.height / 2.f || corner_radius > inset_region.size.width / 2.f)
-    corner_radius = inset_region.size.height > inset_region.size.width ? inset_region.size.width / 2.f : inset_region.size.height / 2.f; 
-  CGPathAddRoundedRect(path, NULL, inset_region, corner_radius, corner_radius);
+  CGFloat radius = corner_radius;
+  if (radius > inset_region.size.height / 2.f || radius > inset_region.size.width / 2.f)
+    radius = inset_region.size.height > inset_region.size.width ? inset_region.size.width / 2.f : inset_region.size.height / 2.f;
+  CGPathAddRoundedRect(path, NULL, inset_region, radius, radius);
   CGContextAddPath(context, path);
   CGContextDrawPath(context, kCGPathFillStroke);
   CFRelease(path);
