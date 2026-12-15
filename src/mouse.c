@@ -36,3 +36,22 @@ void mouse_begin(void) {
                       GetEventTypeCount(mouse_events),
                       mouse_events, 0, 0);
 }
+
+void mouse_scroll_env_vars(struct env_vars* env_vars, int delta, uint32_t modifier, bool continuous) {
+  char info[256];
+  char delta_str[32];
+  char* name = get_modifier_description(modifier);
+  snprintf(info, sizeof(info), "{\n"
+                               "\t\"delta\": %d,\n"
+                               "\t\"modifier\": \"%s\",\n"
+                               "\t\"modfier_code\": %u,\n"
+                               "\t\"continuous\": %s\n"
+                               "}\n",
+           delta, name, modifier, continuous ? "true" : "false");
+  snprintf(delta_str, sizeof(delta_str), "%d", delta);
+
+  env_vars_init(env_vars);
+  env_vars_set(env_vars, string_copy("INFO"), string_copy(info));
+  env_vars_set(env_vars, string_copy("SCROLL_DELTA"), string_copy(delta_str));
+  env_vars_set(env_vars, string_copy("MODIFIER"), string_copy(name));
+}
