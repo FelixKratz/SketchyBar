@@ -2,8 +2,15 @@
 #include "misc/helpers.h"
 #include "color.h"
 
+enum graph_rtl_override {
+  GRAPH_RTL_AUTO,
+  GRAPH_RTL_OFF,
+  GRAPH_RTL_ON
+};
+
 struct graph {
   bool rtl;
+  enum graph_rtl_override rtl_override;
   bool fill;
   bool enabled;
   bool overrides_fill_color;
