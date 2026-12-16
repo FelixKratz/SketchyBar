@@ -83,6 +83,8 @@ struct bar_item {
 
   // Update Events
   uint64_t update_mask;
+  uint32_t num_subscriptions;
+  struct custom_event** subscriptions;
 
   // Windows
   uint32_t num_windows;

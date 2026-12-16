@@ -78,6 +78,18 @@ void bar_manager_init(struct bar_manager* bar_manager) {
                     kCFRunLoopCommonModes);
 }
 
+static void bar_manager_reorder_subscribers(struct bar_manager* bar_manager) {
+  for (uint32_t i = 0; i < bar_manager->custom_events.count; i++) {
+    CFArrayRemoveAllValues(bar_manager->custom_events.events[i]->subscribers);
+  }
+  for (uint32_t i = 0; i < bar_manager->bar_item_count; i++) {
+    struct bar_item* item = bar_manager->bar_items[i];
+    for (uint32_t j = 0; j < item->num_subscriptions; j++) {
+      CFArrayAppendValue(item->subscriptions[j]->subscribers, item);
+    }
+  }
+}
+
 void bar_manager_sort(struct bar_manager* bar_manager, struct bar_item** ordering, uint32_t count) {
   int index = 0;
   for (int i = 0; i < bar_manager->bar_item_count; i++) {
@@ -96,6 +108,7 @@ void bar_manager_sort(struct bar_manager* bar_manager, struct bar_item** orderin
       }
     }
   }
+  bar_manager_reorder_subscribers(bar_manager);
   bar_manager->needs_ordering = true;
 }
 
@@ -118,7 +131,7 @@ int bar_manager_get_item_index_by_address(struct bar_manager* bar_manager, struc
 }
 
 void bar_manager_move_item(struct bar_manager* bar_manager, struct bar_item* item, struct bar_item* reference, bool before) {
-  if (bar_manager->bar_item_count <= 0) return;
+  if (bar_manager->bar_item_count <= 0 || item == reference) return;
   struct bar_item* tmp[bar_manager->bar_item_count];
   int count = 0;
   for (int i = 0; i < bar_manager->bar_item_count; i++) {
@@ -142,6 +155,7 @@ void bar_manager_move_item(struct bar_manager* bar_manager, struct bar_item* ite
          tmp,
          sizeof(struct bar_item*)*bar_manager->bar_item_count);
 
+  bar_manager_reorder_subscribers(bar_manager);
   bar_manager->needs_ordering = true;
 }
 
@@ -745,13 +759,13 @@ bool bar_manager_mouse_over_any_popup(struct bar_manager* bar_manager) {
 }
 
 void bar_manager_custom_events_trigger(struct bar_manager* bar_manager, char* name, struct env_vars* env_vars) {
-  uint64_t flag = custom_events_get_flag_for_name(&bar_manager->custom_events,
-                                                  name                       );
+  struct custom_event* event = custom_events_get(&bar_manager->custom_events, name);
+  if (!event) return;
 
-  for (int i = 0; i < bar_manager->bar_item_count; i++) {
-    struct bar_item* bar_item = bar_manager->bar_items[i];
-    if (bar_item->update_mask & flag)
-      bar_item_update(bar_item, name, false, env_vars);
+  CFIndex count = CFArrayGetCount(event->subscribers);
+  for (CFIndex i = 0; i < count; i++) {
+    struct bar_item* item = (struct bar_item*)CFArrayGetValueAtIndex(event->subscribers, i);
+    bar_item_update(item, name, false, env_vars);
   }
 }
 

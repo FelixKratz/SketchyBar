@@ -28,6 +28,9 @@ void bar_item_init(struct bar_item* bar_item, struct bar_item* default_item) {
   bar_item->counter = 0;
   bar_item->type = BAR_ITEM;
   bar_item->update_frequency = 0;
+  bar_item->update_mask = 0;
+  bar_item->num_subscriptions = 0;
+  bar_item->subscriptions = NULL;
   bar_item->position = POSITION_LEFT;
   bar_item->align = POSITION_LEFT;
   bar_item->associated_to_active_display = false;
@@ -409,6 +412,35 @@ bool bar_item_set_name(struct bar_item* bar_item, char* name) {
   return true;
 }
 
+static void bar_item_subscribe(struct bar_item* bar_item, struct custom_event* event) {
+  CFMutableArrayRef subscribers = event->subscribers;
+  CFRange range = CFRangeMake(0, CFArrayGetCount(subscribers));
+  if (CFArrayContainsValue(subscribers, range, bar_item)) return;
+
+  // Subscribers follow bar order, even when items subscribe out of order.
+  CFIndex index = 0;
+  for (uint32_t i = 0; i < g_bar_manager.bar_item_count && index < range.length; i++) {
+    struct bar_item* item = g_bar_manager.bar_items[i];
+    if (item == bar_item) break;
+    if (item == CFArrayGetValueAtIndex(subscribers, index)) index++;
+  }
+  CFArrayInsertValueAtIndex(subscribers, index, bar_item);
+  bar_item->subscriptions = realloc(bar_item->subscriptions,
+                                    sizeof(event) * (bar_item->num_subscriptions + 1));
+  bar_item->subscriptions[bar_item->num_subscriptions++] = event;
+  bar_item->update_mask |= event->flag;
+}
+
+static void bar_item_unsubscribe_all(struct bar_item* bar_item) {
+  for (uint32_t i = 0; i < bar_item->num_subscriptions; i++) {
+    CFMutableArrayRef subscribers = bar_item->subscriptions[i]->subscribers;
+    CFRange range = CFRangeMake(0, CFArrayGetCount(subscribers));
+    CFIndex index = CFArrayGetFirstIndexOfValue(subscribers, range, bar_item);
+    CFArrayRemoveValueAtIndex(subscribers, index);
+  }
+  free(bar_item->subscriptions);
+}
+
 bool bar_item_set_type(struct bar_item* bar_item, char* type) {
   bool success = true;
 
@@ -433,7 +465,8 @@ bool bar_item_set_type(struct bar_item* bar_item, char* type) {
             string_copy("sketchybar -m --set $NAME icon.highlight=$SELECTED"));
     }
 
-    bar_item->update_mask |= UPDATE_SPACE_CHANGE;
+    bar_item_subscribe(bar_item, custom_events_get(&g_bar_manager.custom_events,
+                                                  COMMAND_SUBSCRIBE_SPACE_CHANGE));
     bar_item->updates = false;
     bar_item->updates_only_when_shown = false;
     env_vars_set(&bar_item->signal_args.env_vars,
@@ -745,6 +778,8 @@ void bar_item_change_space(struct bar_item* bar_item, uint64_t dsid, uint32_t ad
 }
 
 static void bar_item_clear_pointers(struct bar_item* bar_item) {
+  bar_item->subscriptions = NULL;
+  bar_item->num_subscriptions = 0;
   bar_item->name = NULL;
   bar_item->script = NULL;
   bar_item->click_script = NULL;
@@ -762,6 +797,7 @@ static void bar_item_clear_pointers(struct bar_item* bar_item) {
 }
 
 void bar_item_inherit_from_item(struct bar_item* bar_item, struct bar_item* ancestor) {
+  bar_item_unsubscribe_all(bar_item);
   text_destroy(&bar_item->icon);
   text_destroy(&bar_item->label);
   text_destroy(&bar_item->slider.knob);
@@ -772,6 +808,9 @@ void bar_item_inherit_from_item(struct bar_item* bar_item, struct bar_item* ance
 
   memcpy(bar_item, ancestor, sizeof(struct bar_item));
   bar_item_clear_pointers(bar_item);
+  for (uint32_t i = 0; i < ancestor->num_subscriptions; i++) {
+    bar_item_subscribe(bar_item, ancestor->subscriptions[i]);
+  }
 
   bar_item->name = name;
   bar_item->script = script;
@@ -812,6 +851,7 @@ void bar_item_inherit_from_item(struct bar_item* bar_item, struct bar_item* ance
 }
 
 void bar_item_destroy(struct bar_item* bar_item, bool free_memory) {
+  bar_item_unsubscribe_all(bar_item);
   if (bar_item->name) free(bar_item->name);
   if (bar_item->script) free(bar_item->script);
   if (bar_item->click_script) free(bar_item->click_script);
@@ -940,7 +980,8 @@ void bar_item_serialize(struct bar_item* bar_item, FILE* rsp) {
                "\t\t\"click_script\": \"%s\",\n"
                "\t\t\"update_freq\": %u,\n"
                "\t\t\"update_mask\": %llu,\n"
-               "\t\t\"updates\": \"%s\"\n\t},\n",
+               "\t\t\"updates\": \"%s\",\n"
+               "\t\t\"subscriptions\": [",
                escaped_script ? escaped_script : "(null)",
                escaped_click_script ? escaped_click_script : "(null)",
                bar_item->update_frequency,
@@ -948,6 +989,12 @@ void bar_item_serialize(struct bar_item* bar_item, FILE* rsp) {
                bar_item->updates_only_when_shown
                 ? "when_shown"
                 : format_bool(bar_item->updates) );
+  for (uint32_t i = 0; i < bar_item->num_subscriptions; i++) {
+    char* event_name = escape_string(bar_item->subscriptions[i]->name);
+    fprintf(rsp, "%s\"%s\"", i ? ", " : "", event_name);
+    free(event_name);
+  }
+  fprintf(rsp, "]\n\t},\n");
 
   if (escaped_script) free(escaped_script);
   if (escaped_click_script) free(escaped_click_script);
@@ -1231,9 +1278,15 @@ void bar_item_parse_subscribe_message(struct bar_item* bar_item, char* message, 
   struct token event = get_token(&message);
 
   while (event.text && event.length > 0) {
-    uint64_t event_flag = custom_events_get_flag_for_name(&g_bar_manager.custom_events,
-                                                          event.text                   );
+    struct custom_event* subscription = custom_events_get(&g_bar_manager.custom_events,
+                                                          event.text);
+    if (!subscription) {
+      respond(rsp, "[?] Event: '%s' not found\n", event.text);
+      event = get_token(&message);
+      continue;
+    }
 
+    uint64_t event_flag = subscription->flag;
     if (event_flag & UPDATE_VOLUME_CHANGE) {
       begin_receiving_volume_events();
     }
@@ -1250,12 +1303,7 @@ void bar_item_parse_subscribe_message(struct bar_item* bar_item, char* message, 
       begin_receiving_space_window_events();
     }
 
-    bar_item->update_mask |= event_flag;
-
-    if (!event_flag) {
-      respond(rsp, "[?] Event: '%s' not found\n", event.text);
-    }
-
+    bar_item_subscribe(bar_item, subscription);
     event = get_token(&message);
   }
 }
