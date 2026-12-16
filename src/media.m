@@ -128,8 +128,8 @@ bool g_media_events = false;
             NSString* app = (NSString*)name;
             NSString* artist = [dict objectForKey:kMRMediaRemoteNowPlayingInfoArtist];
             NSString* title = [dict objectForKey:kMRMediaRemoteNowPlayingInfoTitle];
-            NSString* album = [dict objectForKey:kMRMediaRemoteNowPlayingInfoAlbum];
-            if (artist && title && album && name) {
+            NSString* album = [dict objectForKey:kMRMediaRemoteNowPlayingInfoAlbum] ?: @"";
+            if (artist && title) {
               self.app = (char*)[app UTF8String];
               self.artist = (char*)[artist UTF8String];
               self.title = (char*)[title UTF8String];
