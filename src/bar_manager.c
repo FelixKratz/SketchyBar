@@ -179,6 +179,8 @@ void bar_manager_remove_item(struct bar_manager* bar_manager, struct bar_item* b
   }
 
   bar_item_destroy(bar_item, true);
+  // The ordering chain ran through the removed item's windows.
+  bar_manager->needs_ordering = true;
 }
 
 bool bar_manager_set_margin(struct bar_manager* bar_manager, int margin) {
@@ -592,6 +594,8 @@ void bar_manager_begin(struct bar_manager* bar_manager) {
     memset(bar_manager->bars, 0, sizeof(struct bar*) * bar_manager->bar_count);
     bar_manager->bars[0] = bar_create(did);
     bar_manager->bars[0]->adid = display_arrangement(did);
+    if (bar_manager->any_bar_hidden)
+      bar_set_hidden(bar_manager->bars[0], true);
   }
   else {
     uint32_t display_count = display_active_display_count();
@@ -801,36 +805,14 @@ void bar_manager_handle_mouse_exited_global(struct bar_manager* bar_manager) {
   bar_manager_handle_mouse_exited(bar_manager, NULL);
 }
 
-void bar_manager_handle_mouse_scrolled_global(struct bar_manager* bar_manager, int scroll_delta, uint32_t adid, uint32_t modifier) {
+void bar_manager_handle_mouse_scrolled_global(struct bar_manager* bar_manager, int scroll_delta, uint32_t adid, uint32_t modifier, bool continuous) {
   struct env_vars env_vars;
-  env_vars_init(&env_vars);
-  char delta_ver_str[32];
-  snprintf(delta_ver_str, 32, "%d", scroll_delta);
-  env_vars_set(&env_vars,
-               string_copy("SCROLL_DELTA"),
-               string_copy(delta_ver_str));
-
-  char info_str[256];
-  snprintf(info_str, 256, "{\n"
-                          "\t\"delta\": %d,\n"
-                          "\t\"modifier\": \"%s\",\n"
-                          "\t\"modfier_code\": %u\n"
-                          "}\n",
-                          scroll_delta,
-                          get_modifier_description(modifier),
-                          modifier                           );
-
-  env_vars_set(&env_vars, string_copy("INFO"), string_copy(info_str));
-
+  mouse_scroll_env_vars(&env_vars, scroll_delta, modifier, continuous);
   char adid_str[32];
   snprintf(adid_str, 32, "%u", adid);
   env_vars_set(&env_vars,
                string_copy("DID"),
                string_copy(adid_str));
-
-  env_vars_set(&env_vars,
-               string_copy("MODIFIER"),
-               string_copy(get_modifier_description(modifier)));
 
   bar_manager_custom_events_trigger(bar_manager,
                                     COMMAND_SUBSCRIBE_MOUSE_SCROLLED_GLOBAL,
@@ -1121,7 +1103,9 @@ void bar_manager_serialize(struct bar_manager* bar_manager, FILE* rsp) {
 
   fprintf(rsp, ",\n%s\"items\": [\n", indent);
   for (int i = 0; i < bar_manager->bar_item_count; i++) {
-    fprintf(rsp, "%s\t \"%s\"", indent, bar_manager->bar_items[i]->name);
+    char* escaped_name = escape_string(bar_manager->bar_items[i]->name);
+    fprintf(rsp, "%s\t \"%s\"", indent, escaped_name ? escaped_name : "(null)");
+    free(escaped_name);
     if (i < bar_manager->bar_item_count - 1) fprintf(rsp, ",\n");
   }
   fprintf(rsp, "\n%s]\n}\n", indent);

@@ -287,9 +287,22 @@ void image_draw(struct image* image, CGContextRef context) {
     CFRelease(path);
   }
 
+  // App icons, space previews and media artwork arrive at native size and get
+  // scaled down, so they need smoothing; the context default is
+  // kCGInterpolationNone to keep pixel-exact icons crisp (window.c).
+  bool rescaled_source = (image->link != NULL)
+                         || (image->path
+                             && (strncmp(image->path, "app.", 4) == 0
+                                 || strncmp(image->path, "space.", 6) == 0));
+  if (rescaled_source)
+    CGContextSetInterpolationQuality(context, kCGInterpolationHigh);
+
   CGContextDrawImage(context,
                      image->bounds,
                      image->link ? image->link->image_ref : image->image_ref);
+
+  if (rescaled_source)
+    CGContextSetInterpolationQuality(context, kCGInterpolationNone);
 
   if (image->bounds.size.height > 2*image->corner_radius
       && image->bounds.size.width > 2*image->corner_radius) {
@@ -329,12 +342,14 @@ void image_destroy(struct image* image) {
 }
 
 void image_serialize(struct image* image, char* indent, FILE* rsp) {
+  char* escaped_path = escape_string(image->path);
   fprintf(rsp, "%s\"value\": \"%s\",\n"
                "%s\"drawing\": \"%s\",\n"
                "%s\"scale\": %f",
-               indent, image->path,
+               indent, escaped_path ? escaped_path : "(null)",
                indent, format_bool(image->enabled),
                indent, image->scale                );
+  free(escaped_path);
 }
 
 bool image_parse_sub_domain(struct image* image, FILE* rsp, struct token property, char* message) {

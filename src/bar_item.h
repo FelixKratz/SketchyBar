@@ -108,14 +108,13 @@ void bar_item_needs_update(struct bar_item* bar_item);
 bool bar_item_update(struct bar_item* bar_item, char* sender, bool forced, struct env_vars* env_vars);
 
 void bar_item_on_click(struct bar_item* bar_item, uint32_t type, uint32_t mouse_button_code, uint32_t modifier, CGPoint point);
-void bar_item_on_scroll(struct bar_item* bar_item, int scroll_delta, uint32_t modifier);
+void bar_item_on_scroll(struct bar_item* bar_item, int scroll_delta, uint32_t modifier, bool continuous);
 void bar_item_on_drag(struct bar_item* bar_item, CGPoint point);
 void bar_item_mouse_entered(struct bar_item* bar_item, struct window* window);
 void bar_item_mouse_exited(struct bar_item* bar_item);
 void bar_item_cancel_drag(struct bar_item* bar_item);
 
 void bar_item_append_associated_space(struct bar_item* bar_item, uint32_t bit);
-void bar_item_append_associated_display(struct bar_item* bar_item, uint32_t bit);
 void bar_item_append_associated_bar(struct bar_item* bar_item, uint32_t adid);
 void bar_item_remove_associated_bar(struct bar_item* bar_item, uint32_t adid);
 void bar_item_reset_associated_bar(struct bar_item* bar_item);

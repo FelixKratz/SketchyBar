@@ -61,6 +61,7 @@
 #define PROPERTY_BORDER_WIDTH                  "border_width"
 #define PROPERTY_CORNER_RADIUS                 "corner_radius"
 #define PROPERTY_FILL_COLOR                    "fill_color"
+#define PROPERTY_RTL                           "rtl"
 #define PROPERTY_LINE_WIDTH                    "line_width"
 #define PROPERTY_BLUR_RADIUS                   "blur_radius"
 #define PROPERTY_DRAWING                       "drawing"

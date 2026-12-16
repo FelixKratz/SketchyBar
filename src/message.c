@@ -174,13 +174,12 @@ static void handle_domain_add(FILE* rsp, struct token domain, char* message) {
 
   if (token_equals(command, COMMAND_ADD_EVENT)) {
     struct token event = get_token(&message);
-    if (strlen(message) > 0)
-      custom_events_append(&g_bar_manager.custom_events,
-                           token_to_string(event),
-                           token_to_string(get_token(&message)));
-    else custom_events_append(&g_bar_manager.custom_events,
+    char* notification = *message ? token_to_string(get_token(&message)) : NULL;
+    if (!custom_events_append(&g_bar_manager.custom_events,
                               token_to_string(event),
-                              NULL                         );
+                              notification                  )) {
+      respond(rsp, "[!] Add: Event limit reached, cannot add '%s'\n", event.text);
+    }
     return;
   }
 
