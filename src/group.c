@@ -130,11 +130,15 @@ void group_calculate_bounds(struct group* group, struct bar* bar, uint32_t y) {
                             + shadow_offsets.y,
                            group->first_window->frame.size.height}};
   
-  background_calculate_bounds(&group->members[0]->background,
+  struct background* background = &group->members[0]->background;
+  uint32_t height = background->overrides_height
+                    ? background->bounds.size.height
+                    : group->bounds.size.height;
+  background_calculate_bounds(background,
                               max(shadow_offsets.x, 0),
                               y + group->members[0]->y_offset,
-                              group_get_length(group, bar),
-                              group->members[0]->background.bounds.size.height);
+                              group_length,
+                              height);
 }
 
 void group_serialize(struct group* group, char* indent, FILE* rsp) {
