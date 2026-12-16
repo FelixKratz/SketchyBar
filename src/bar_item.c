@@ -144,6 +144,13 @@ void bar_item_reset_associated_bar(struct bar_item* bar_item) {
   bar_item->associated_bar = 0;
 }
 
+static void env_vars_merge(struct env_vars* dest, const struct env_vars* src) {
+  for (uint32_t i = 0; i < src->count; i++) {
+    env_vars_set(dest, string_copy(src->vars[i]->key),
+                       string_copy(src->vars[i]->value));
+  }
+}
+
 bool bar_item_update(struct bar_item* bar_item, char* sender, bool forced, struct env_vars* env_vars) {
   bool is_shown = bar_item_is_shown(bar_item);
   if (is_shown && bar_item->scroll_texts && (bar_item->counter % 15 == 0)) {
@@ -169,17 +176,17 @@ bool bar_item_update(struct bar_item* bar_item, char* sender, bool forced, struc
 
   if (((scheduled_update_needed || sender) && should_update) || forced) {
     bar_item->counter = 0;
+    struct env_vars delivery = { 0 };
 
     if ((bar_item->script && strlen(bar_item->script) > 0)
          || bar_item->event_port                          ) {
       if (!env_vars)
         env_vars = &bar_item->signal_args.env_vars;
       else {
-        for (int i = 0; i < bar_item->signal_args.env_vars.count; i++) {
-          env_vars_set(env_vars,
-                       string_copy(bar_item->signal_args.env_vars.vars[i]->key),
-                       string_copy(bar_item->signal_args.env_vars.vars[i]->value));
-        }
+        // The trigger payload is shared by all subscribers.
+        env_vars_copy(&delivery, env_vars);
+        env_vars_merge(&delivery, &bar_item->signal_args.env_vars);
+        env_vars = &delivery;
         env_vars_set(env_vars,
                      string_copy("NAME"),
                      string_copy(bar_item->name));
@@ -205,6 +212,7 @@ bool bar_item_update(struct bar_item* bar_item, char* sender, bool forced, struc
       mach_send_message(bar_item->event_port, message, len, false);
       free(message);
     }
+    env_vars_destroy(&delivery);
   }
 
   return false;
@@ -276,11 +284,7 @@ void bar_item_on_click(struct bar_item* bar_item, uint32_t type, uint32_t mouse_
   }
 
   if (bar_item->click_script && strlen(bar_item->click_script) > 0) {
-    for (int i = 0; i < bar_item->signal_args.env_vars.count; i++) {
-      env_vars_set(&env_vars,
-                   string_copy(bar_item->signal_args.env_vars.vars[i]->key),
-                   string_copy(bar_item->signal_args.env_vars.vars[i]->value));
-    }
+    env_vars_merge(&env_vars, &bar_item->signal_args.env_vars);
 
     fork_exec(bar_item->click_script, &env_vars);
   }
