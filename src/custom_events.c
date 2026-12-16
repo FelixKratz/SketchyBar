@@ -1,21 +1,27 @@
 #include "custom_events.h"
 
-static struct custom_event* custom_event_create(void) {
-  return malloc(sizeof(struct custom_event));
+static Boolean event_key_equal(const void* a, const void* b) {
+  return strcmp(a, b) == 0;
 }
 
-void custom_event_init(struct custom_event* custom_event, char* name, char* notification) {
-  custom_event->name = name;
-  custom_event->notification = notification;
+static CFHashCode event_key_hash(const void* key) {
+  CFHashCode hash = 5381;
+  for (const unsigned char* p = key; *p; p++) hash = hash * 33 + *p;
+  return hash;
 }
 
-void custom_event_destroy(struct custom_event* custom_event) {
+static void custom_event_destroy(struct custom_event* custom_event) {
+  CFRelease(custom_event->subscribers);
   if (custom_event->name) free(custom_event->name);
   if (custom_event->notification) free(custom_event->notification);
   free(custom_event);
 }
 
 void custom_events_init(struct custom_events* custom_events) {
+  // Both indexes borrow the event's strings, avoiding allocations on lookup.
+  CFDictionaryKeyCallBacks keys = { .equal = event_key_equal, .hash = event_key_hash };
+  custom_events->by_name = CFDictionaryCreateMutable(NULL, 0, &keys, NULL);
+  custom_events->by_notification = CFDictionaryCreateMutable(NULL, 0, &keys, NULL);
   custom_events->count = 0;
   custom_events->events = NULL;
 
@@ -40,46 +46,40 @@ void custom_events_init(struct custom_events* custom_events) {
   custom_events_append(custom_events, string_copy(COMMAND_SUBSCRIBE_SPACE_WINDOWS_CHANGE), NULL);
 }
 
-bool custom_events_append(struct custom_events* custom_events, char* name, char* notification) {
-  bool duplicate = custom_events_get_flag_for_name(custom_events, name) != 0;
-  if (duplicate || custom_events->count >= 64) {
+void custom_events_append(struct custom_events* custom_events, char* name, char* notification) {
+  if (custom_events_get(custom_events, name)) {
     free(name);
     free(notification);
-    return duplicate;
+    return;
   }
-  custom_events->count++;
-  custom_events->events = (struct custom_event**) realloc(
-                          custom_events->events,
-                          sizeof(struct custom_event*) * custom_events->count);
 
-  custom_events->events[custom_events->count - 1] = custom_event_create();
-  custom_events->events[custom_events->count - 1]->name = name;
-  custom_events->events[custom_events->count - 1]->notification = notification;
-  if (notification)
+  struct custom_event* event = malloc(sizeof(*event));
+  event->name = name;
+  event->notification = notification;
+  event->flag = custom_events->count < 64 ? 1ULL << custom_events->count : 0;
+  event->subscribers = CFArrayCreateMutable(NULL, 0, NULL);
+
+  custom_events->events = realloc(custom_events->events,
+                                  sizeof(event) * (custom_events->count + 1));
+  custom_events->events[custom_events->count++] = event;
+  CFDictionaryAddValue(custom_events->by_name, name, event);
+  if (notification) {
+    CFDictionaryAddValue(custom_events->by_notification, notification, name);
     workspace_create_custom_observer(&g_workspace_context, notification);
-  return true;
+  }
 }
 
-uint64_t custom_events_get_flag_for_name(struct custom_events* custom_events, char* name) {
-  for (int i = 0; i < custom_events->count; i++) {
-    if (strcmp(name, custom_events->events[i]->name) == 0) {
-      return 1ULL << i;
-    }
-  }
-  return 0;
+struct custom_event* custom_events_get(struct custom_events* custom_events, const char* name) {
+  return (struct custom_event*)CFDictionaryGetValue(custom_events->by_name, name);
 }
 
 char* custom_events_get_name_for_notification(struct custom_events* custom_events, char* notification) {
-  for (int i = 0; i < custom_events->count; i++) {
-    if (!custom_events->events[i]->notification) continue;
-    if (strcmp(notification, custom_events->events[i]->notification) == 0) {
-      return custom_events->events[i]->name;
-    }
-  }
-  return NULL;
+  return (char*)CFDictionaryGetValue(custom_events->by_notification, notification);
 }
 
 void custom_events_destroy(struct custom_events* custom_events) {
+  CFRelease(custom_events->by_name);
+  CFRelease(custom_events->by_notification);
   for (int i = 0; i < custom_events->count; i++) {
     custom_event_destroy(custom_events->events[i]);
   }
@@ -95,7 +95,7 @@ void custom_events_serialize(struct custom_events* custom_events, FILE* rsp) {
                  "\t\t\"bit\": %llu,\n"
                  "\t\t\"notification\": \"%s\"\n",
                  escaped_name ? escaped_name : "(null)",
-                 1ULL << i,
+                 custom_events->events[i]->flag,
                  escaped_notification ? escaped_notification : "(null)");
     free(escaped_name);
     free(escaped_notification);

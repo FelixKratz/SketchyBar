@@ -18,6 +18,16 @@ static inline void env_vars_init(struct env_vars* env_vars) {
   env_vars->count = 0;
 }
 
+static inline void env_vars_copy(struct env_vars* dest, const struct env_vars* src) {
+  dest->count = src->count;
+  dest->vars = malloc(src->count * sizeof(*dest->vars));
+  for (uint32_t i = 0; i < src->count; i++) {
+    dest->vars[i] = malloc(sizeof(*dest->vars[i]));
+    dest->vars[i]->key = strdup(src->vars[i]->key);
+    dest->vars[i]->value = strdup(src->vars[i]->value);
+  }
+}
+
 static inline void env_vars_unset(struct env_vars* env_vars, char* key) {
   struct key_value_pair* key_value_pair = NULL;
   for (int i = 0; i < env_vars->count; i++) {

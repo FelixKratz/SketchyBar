@@ -26,18 +26,20 @@ extern void workspace_create_custom_observer(void** context, char* name);
 struct custom_event {
   char* name;
   char* notification;
+  uint64_t flag;
+  CFMutableArrayRef subscribers;
 };
-
-void custom_event_init(struct custom_event* custom_event, char* name, char* notification);
 
 struct custom_events {
   uint32_t count;
   struct custom_event** events;
+  CFMutableDictionaryRef by_name;
+  CFMutableDictionaryRef by_notification;
 };
 
 void custom_events_init(struct custom_events* custom_events);
-bool custom_events_append(struct custom_events* custom_events, char* name, char* notification);
-uint64_t custom_events_get_flag_for_name(struct custom_events* custom_events, char* name);
+void custom_events_append(struct custom_events* custom_events, char* name, char* notification);
+struct custom_event* custom_events_get(struct custom_events* custom_events, const char* name);
 char* custom_events_get_name_for_notification(struct custom_events* custom_events, char* notification);
 void custom_events_destroy(struct custom_events* custom_events);
 
