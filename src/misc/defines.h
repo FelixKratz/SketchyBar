@@ -89,6 +89,7 @@
 #define PROPERTY_POSITION                      "position"
 #define PROPERTY_ASSOCIATED_DISPLAY            "associated_display"
 #define PROPERTY_ASSOCIATED_SPACE              "associated_space"
+#define PROPERTY_REFRESH                       "refresh"
 #define PROPERTY_UPDATE_FREQ                   "update_freq"
 #define PROPERTY_SCRIPT                        "script"
 #define PROPERTY_CLICK_SCRIPT                  "click_script"

@@ -334,6 +334,9 @@ bool alias_parse_sub_domain(struct alias* alias, FILE* rsp, struct token propert
     return true;
   } else if (token_equals(property, PROPERTY_SCALE)) {
     return image_set_scale(&alias->image, token_to_float(get_token(&message)));
+  } else if (token_equals(property, PROPERTY_REFRESH)) {
+    return alias->owner && evaluate_boolean_state(get_token(&message), false)
+                        && alias_update_image(alias, true);
   } else if (token_equals(property, PROPERTY_UPDATE_FREQ)) {
     alias->update_frequency = token_to_uint32t(get_token(&message));
     return false;
