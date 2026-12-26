@@ -322,60 +322,89 @@ static void handle_domain_default(FILE* rsp, struct token domain, char* message)
   bar_item_parse_set_message(&g_bar_manager.default_item, message, rsp);
 }
 
+static int bar_integer(FILE* rsp, struct token property, char* value) {
+  char* end;
+  int result = (int)strtol(value, &end, 0);
+  if (end == value || *end != '\0') {
+    respond(rsp, "[?] Bar: Invalid integer '%s' for '%s', using %d\n",
+                 value, property.text, result);
+  }
+  return result;
+}
+
+static bool bar_boolean(FILE* rsp, struct token property, struct token value,
+                        bool previous) {
+  if (evaluate_boolean_state(value, previous)) return true;
+
+  if (!token_equals(value, ARGUMENT_COMMON_VAL_OFF)
+      && !token_equals(value, ARGUMENT_COMMON_VAL_NO)
+      && !token_equals(value, ARGUMENT_COMMON_VAL_FALSE)
+      && !token_equals(value, ARGUMENT_COMMON_VAL_ZERO)
+      && !token_equals(value, ARGUMENT_COMMON_VAL_NOT_ON)
+      && !token_equals(value, ARGUMENT_COMMON_VAL_NOT_YES)
+      && !token_equals(value, ARGUMENT_COMMON_VAL_NOT_TRUE)
+      && !token_equals(value, ARGUMENT_COMMON_VAL_NOT_ONE)
+      && !token_equals(value, ARGUMENT_COMMON_VAL_TOGGLE)) {
+    respond(rsp, "[?] Bar: Invalid boolean '%s' for '%s', using off\n",
+                 value.text, property.text);
+  }
+  return false;
+}
+
 static bool handle_domain_bar(FILE *rsp, struct token domain, char *message) {
   struct token command  = get_token(&message);
   bool needs_refresh = false;
 
   if (token_equals(command, PROPERTY_MARGIN)) {
-    struct token token = get_token(&message);
+    int value = bar_integer(rsp, command, message);
     ANIMATE(bar_manager_set_margin,
             &g_bar_manager,
             g_bar_manager.margin,
-            token_to_int(token)    );
+            value                  );
 
   } else if (token_equals(command, PROPERTY_YOFFSET)) {
-    struct token token = get_token(&message);
+    int value = bar_integer(rsp, command, message);
     ANIMATE(bar_manager_set_y_offset,
             &g_bar_manager,
             g_bar_manager.background.y_offset,
-            token_to_int(token)      );
+            value                             );
 
   } else if (token_equals(command, PROPERTY_BLUR_RADIUS)) {
-    struct token token = get_token(&message);
+    int value = bar_integer(rsp, command, message);
     ANIMATE(bar_manager_set_background_blur,
             &g_bar_manager,
             g_bar_manager.blur_radius,
-            token_to_int(token)             );
+            value                           );
 
   } else if (token_equals(command, PROPERTY_FONT_SMOOTHING)) {
     struct token state = get_token(&message);
     needs_refresh = bar_manager_set_font_smoothing(&g_bar_manager,
-                                                   evaluate_boolean_state(state,
-                                                                          g_bar_manager.font_smoothing));
+                                                   bar_boolean(rsp, command, state,
+                                                               g_bar_manager.font_smoothing));
   } else if (token_equals(command, PROPERTY_SHADOW)) {
     struct token state = get_token(&message);
     needs_refresh = bar_manager_set_shadow(&g_bar_manager,
-                                           evaluate_boolean_state(state,
-                                                                  g_bar_manager.shadow));
+                                           bar_boolean(rsp, command, state,
+                                                       g_bar_manager.shadow));
   } else if (token_equals(command, PROPERTY_NOTCH_WIDTH)) {
-    struct token token = get_token(&message);
+    int value = bar_integer(rsp, command, message);
     ANIMATE(bar_manager_set_notch_width,
             &g_bar_manager,
             g_bar_manager.notch_width,
-            token_to_int(token)         );
+            value                       );
 
   } else if (token_equals(command, PROPERTY_NOTCH_OFFSET)) {
-    struct token token = get_token(&message);
+    int value = bar_integer(rsp, command, message);
     ANIMATE(bar_manager_set_notch_offset,
             &g_bar_manager,
             g_bar_manager.notch_offset,
-            token_to_int(token)         );
+            value                        );
   } else if (token_equals(command, PROPERTY_NOTCH_DISPLAY_HEIGHT)) {
-    struct token token = get_token(&message);
+    int value = bar_integer(rsp, command, message);
     ANIMATE(bar_manager_set_notch_display_height,
             &g_bar_manager,
             g_bar_manager.notch_display_height,
-            token_to_int(token)         );
+            value                                );
   } else if (token_equals(command, PROPERTY_HIDDEN)) {
     struct token state = get_token(&message);
     uint32_t adid = 0;
@@ -390,8 +419,8 @@ static bool handle_domain_bar(FILE *rsp, struct token domain, char *message) {
         printf("No bar on display %u \n", adid);
     } else needs_refresh = bar_manager_set_hidden(&g_bar_manager,
                                                   adid,
-                                                  evaluate_boolean_state(state,
-                                                                         g_bar_manager.any_bar_hidden));
+                                                  bar_boolean(rsp, command, state,
+                                                              g_bar_manager.any_bar_hidden));
   } else if (token_equals(command, PROPERTY_TOPMOST)) {
     struct token token = get_token(&message);
     if (token_equals(token, ARGUMENT_WINDOW)) {
@@ -401,14 +430,14 @@ static bool handle_domain_bar(FILE *rsp, struct token domain, char *message) {
     } else {
       needs_refresh = bar_manager_set_topmost(&g_bar_manager,
                                               TOPMOST_LEVEL_ALL,
-                                              evaluate_boolean_state(token,
-                                                                     g_bar_manager.topmost));
+                                              bar_boolean(rsp, command, token,
+                                                          g_bar_manager.topmost));
     }
   } else if (token_equals(command, PROPERTY_STICKY)) {
     struct token token = get_token(&message);
     needs_refresh = bar_manager_set_sticky(&g_bar_manager,
-                                           evaluate_boolean_state(token,
-                                                                  g_bar_manager.sticky));
+                                           bar_boolean(rsp, command, token,
+                                                       g_bar_manager.sticky));
   } else if (token_equals(command, PROPERTY_DISPLAY)) {
     struct token display = get_token(&message);
 
@@ -431,21 +460,25 @@ static bool handle_domain_bar(FILE *rsp, struct token domain, char *message) {
     needs_refresh = bar_manager_set_displays(&g_bar_manager, display_pattern);
   } else if (token_equals(command, PROPERTY_POSITION)) {
     struct token position = get_token(&message);
+    if (!position_matches(position, "top") && !position_matches(position, "bottom")
+        && !position_matches(position, "left") && !position_matches(position, "right")) {
+      respond(rsp, "[?] Bar: Invalid position '%s'\n", position.text);
+    }
     if (position.length > 0)
       needs_refresh = bar_manager_set_position(&g_bar_manager, position.text[0]);
   } else if (token_equals(command, PROPERTY_CLIP)) {
     respond(rsp, "[!] Bar: Invalid property 'clip'\n");
   } else if (token_equals(command, PROPERTY_HEIGHT)) {
-    struct token token = get_token(&message);
+    int value = bar_integer(rsp, command, message);
     ANIMATE(bar_manager_set_bar_height,
             &g_bar_manager,
             g_bar_manager.background.bounds.size.height,
-            token_to_int(token)                         );
+            value                                       );
   } else if (token_equals(command, PROPERTY_SHOW_IN_FULLSCREEN)) {
       struct token token = get_token(&message);
 
       needs_refresh = bar_manager_set_show_in_fullscreen(&g_bar_manager,
-          evaluate_boolean_state(token, g_bar_manager.show_in_fullscreen));
+          bar_boolean(rsp, command, token, g_bar_manager.show_in_fullscreen));
   } else
     needs_refresh = background_parse_sub_domain(&g_bar_manager.background, rsp, command, message);
 

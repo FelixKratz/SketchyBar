@@ -239,6 +239,11 @@ static inline bool token_equals(struct token token, char *match) {
   return *at == 0;
 }
 
+static inline bool position_matches(struct token position, char* name) {
+  return (position.length == 1 && position.text[0] == name[0])
+         || token_equals(position, name);
+}
+
 static inline char *token_to_string(struct token token) {
   char *result = malloc(token.length + 1);
   if (!result) return NULL;

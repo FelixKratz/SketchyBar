@@ -1122,6 +1122,14 @@ void bar_item_parse_set_message(struct bar_item* bar_item, char* message, FILE* 
     bar_item->update_frequency = token_to_uint32t(get_token(&message));
   } else if (token_equals(property, PROPERTY_POSITION)) {
     struct token position = get_token(&message);
+    if (!position_matches(position, "left") && !position_matches(position, "right")
+        && !position_matches(position, "center") && !position_matches(position, "popup")
+        && !token_equals(position, "q") && !token_equals(position, "e")
+        && !(position.length > 6 && strncmp(position.text, "popup.", 6) == 0)
+        && !(position.length > 2 && strncmp(position.text, "p.", 2) == 0)) {
+      respond(rsp, "[?] Item Position (%s): Invalid position '%s'\n",
+                   bar_item->name, position.text);
+    }
     bar_item_set_position(bar_item, position.text);
     struct key_value_pair key_value_pair = get_key_value_pair(position.text,
                                                               '.'           );
