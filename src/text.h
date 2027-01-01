@@ -5,6 +5,8 @@
 
 struct text_line {
   CTLineRef line;
+  float width;
+  bool truncated;
   CGFloat ascent;
   CGFloat descent;
 };

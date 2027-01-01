@@ -2,41 +2,39 @@
 #include "bar_manager.h"
 
 static void text_calculate_truncated_width(struct text* text, CFDictionaryRef attributes) {
-  if (text->max_chars > 0) {
-    uint32_t len = strlen(text->string) + 4;
-    char buffer[len];
-    memset(buffer, 0, len);
+  text->line.truncated = false;
+  if (!text->max_chars) return;
 
-    char* read = text->string;
-    char* write = buffer;
-    uint32_t counter = 0;
-    while (*read) {
-      if ((*read & 0xC0) != 0x80) counter++; 
-      if (counter > text->max_chars) {
-        break;
-      }
-      *write++ = *read++;
-    }
-
-    CFStringRef string = CFStringCreateWithCString(NULL,
-                                                   buffer,
-                                                   kCFStringEncodingUTF8);
-
-    if (string) {
-      CFAttributedStringRef attr_string = CFAttributedStringCreate(NULL,
-                                                                   string,
-                                                                   attributes);
-
-      CTLineRef line = CTLineCreateWithAttributedString(attr_string);
-
-      CGRect bounds = CTLineGetBoundsWithOptions(line,
-                                              kCTLineBoundsUseGlyphPathBounds);
-      text->width = (uint32_t)(bounds.size.width + 1.5);
-      CFRelease(attr_string);
-      CFRelease(line);
-      CFRelease(string);
-    }
+  const char* end = text->string;
+  uint32_t count = 0;
+  while (*end) {
+    if ((*end & 0xC0) != 0x80 && ++count > text->max_chars) break;
+    end++;
   }
+  if (!*end) return;
+
+  CFStringRef prefix = CFStringCreateWithBytes(NULL,
+                                               (const UInt8*)text->string,
+                                               end - text->string,
+                                               kCFStringEncodingUTF8,
+                                               false);
+  if (!prefix) return;
+  text->line.truncated = true;
+
+  CFAttributedStringRef attr_string = CFAttributedStringCreate(NULL,
+                                                               prefix,
+                                                               attributes);
+  CTLineRef line = CTLineCreateWithAttributedString(attr_string);
+  if (text->font.typographical_width)
+    text->width = (uint32_t)(CTLineGetTypographicBounds(line, NULL, NULL, NULL) + 0.5);
+  else {
+    CGRect bounds = CTLineGetBoundsWithOptions(line, kCTLineBoundsUseGlyphPathBounds);
+    text->width = (uint32_t)(bounds.size.width + 1.5);
+  }
+
+  CFRelease(line);
+  CFRelease(attr_string);
+  CFRelease(prefix);
 }
 
 static void text_prepare_line(struct text* text) {
@@ -77,18 +75,15 @@ static void text_prepare_line(struct text* text) {
   text->bounds = CTLineGetBoundsWithOptions(text->line.line,
                                             kCTLineBoundsUseGlyphPathBounds);
 
-  // extra 1px padding for width and height to prevent clipping
   text->bounds.size.width = (uint32_t) (text->bounds.size.width + 1.5);
   text->bounds.size.height = (uint32_t) (text->bounds.size.height + 1.5);
   text->bounds.origin.x = (int32_t) (text->bounds.origin.x + 0.5);
   text->bounds.origin.y = (int32_t) (text->bounds.origin.y + 0.5);
 
-  // when typographical_width is enabled, we don't need the extra 1px padding
-  // to prevent clipping, as it already accounts for the full advance width
-  if (text->font.typographical_width)
-    text->width = (uint32_t) (typographic_width + 0.5);
-  else
-    text->width = text->bounds.size.width;
+  text->line.width = text->font.typographical_width
+                     ? (uint32_t) (typographic_width + 0.5)
+                     : text->bounds.size.width;
+  text->width = text->line.width;
 
   CFRelease(string);
   CFRelease(attr_string);
@@ -280,17 +275,17 @@ bool text_animate_scroll(struct text* text) {
   if (text->max_chars == 0) return false;
   if (text->scroll != 0) return false;
   if (text->has_const_width && text->custom_width < text->width) return false;
-  if (text->width == 0 || text->width == text->bounds.size.width) return false;
+  if (text->width == 0 || text->width >= text->line.width) return false;
 
   g_bar_manager.animator.duration = text->scroll_duration
-                                    * (text->bounds.size.width / text->width);
+                                    * (text->line.width / text->width);
   g_bar_manager.animator.interp_function = INTERP_FUNCTION_LINEAR;
 
   bool needs_refresh = false;
   ANIMATE_FLOAT(text_set_scroll,
                 text,
                 text->scroll,
-                max(text->bounds.size.width, 0));
+                text->line.width);
 
   struct animation* animation = animation_create();
   float initial_value = text->scroll;
@@ -321,7 +316,7 @@ void text_draw(struct text* text, CGContextRef context) {
     background_draw(&text->background, context);
 
   CGContextSaveGState(context);
-  if (text->max_chars > 0) {
+  if (text->line.truncated) {
     CGMutablePathRef path = CGPathCreateMutable();
     CGRect bounds = text->bounds;
     bounds.size.width = text->width;
@@ -355,7 +350,7 @@ void text_draw(struct text* text, CGContextRef context) {
 
   CGContextSetTextPosition(context,
                            text->bounds.origin.x + text->padding_left
-                           - text->scroll,
+                           - (text->width < text->line.width ? text->scroll : 0),
                            text->bounds.origin.y + text->y_offset    );
   CTLineDraw(text->line.line, context);
   CGContextRestoreGState(context);
