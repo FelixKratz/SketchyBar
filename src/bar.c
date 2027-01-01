@@ -211,6 +211,14 @@ void bar_draw(struct bar* bar, bool forced) {
 static void bar_calculate_bounds_top_bottom(struct bar* bar) {
   bool has_notch = workspace_display_notch_height(bar->did) > 0;
   uint32_t notch_width = has_notch ? g_bar_manager.notch_width : 0;
+  CGFloat split = bar->window.frame.size.width / 2;
+  if (!has_notch) {
+    int64_t left = bar_manager_length_for_bar_side(&g_bar_manager, bar,
+                                                   POSITION_CENTER_LEFT);
+    int64_t right = bar_manager_length_for_bar_side(&g_bar_manager, bar,
+                                                    POSITION_CENTER_RIGHT);
+    split += (left - right) / 2.0;
+  }
 
   uint32_t center_length = bar_manager_length_for_bar_side(&g_bar_manager,
                                                            bar,
@@ -226,11 +234,8 @@ static void bar_calculate_bounds_top_bottom(struct bar* bar) {
   int64_t bar_center_first_item_x = (bar->window.frame.size.width
                                       - center_length) / 2;
 
-  int64_t bar_center_right_first_item_x = (bar->window.frame.size.width
-                                            + notch_width) / 2;
-
-  int64_t bar_center_left_first_item_x = (bar->window.frame.size.width
-                                           - notch_width) / 2;
+  int64_t bar_center_right_first_item_x = split + notch_width / 2.0;
+  int64_t bar_center_left_first_item_x = split - notch_width / 2.0;
 
   int64_t* next_position = NULL;
   uint32_t y = bar->window.frame.size.height / 2;
